@@ -1,51 +1,91 @@
 ---
 import dayjs from "dayjs";
-const { url, force = false } = Astro.props;
-import { Image } from "@astrojs/image/components";
-const { API_ROOT } = import.meta.env;
-const fetch_url = `${API_ROOT}/tweet?url=${url}&force=${force}`;
-const resp = await fetch(fetch_url);
-const data = await resp.json();
-const {
-    url: link,
-    text,
-    created_at: timestamp,
-    source,
-    author_name: author,
-    author_url,
-    author_handle: handle,
-    author_image,
-    retweet_count,
-    quote_count,
-    like_count,
-} = data;
-console.log(data);
+import { Image } from "astro:assets";
 
-const image_url = `${API_ROOT}${author_image}`;
+interface Props {
+    url?: string;
+    force?: boolean;
+}
+
+const { url, force = false } = Astro.props;
+const { API_ROOT } = import.meta.env;
+
+let data: Record<string, any> | null = null;
+if (API_ROOT && url) {
+    try {
+        const fetch_url = `${API_ROOT}/tweet?url=${encodeURIComponent(url)}&force=${force}`;
+        const resp = await fetch(fetch_url);
+        if (resp.ok) {
+            data = await resp.json();
+        }
+    } catch {
+        data = null;
+    }
+}
+
+const link = data?.url ?? url;
+const text = data?.text ?? "";
+const timestamp = data?.created_at;
+const source = data?.source ?? "";
+const author = data?.author_name ?? "";
+const author_url = data?.author_url;
+const handle = data?.author_handle ?? "";
+const author_image = data?.author_image;
+const retweet_count = data?.retweet_count ?? 0;
+const quote_count = data?.quote_count ?? 0;
+const like_count = data?.like_count ?? 0;
+
+const image_url = API_ROOT && author_image ? `${API_ROOT}${author_image}` : null;
 ---
 
-<blockquote
-    class="not-italic prose border-primary card shadow-xl bg-secondary pb-8 rounded"
->
-    <a href={author_url}>
-        <div class="flex gap-2 h-fit items-center">
-            <Image
-                class="rounded-full"
-                src={image_url}
-                width={64}
-                height={64}
-            />
-            <div>
-                <h5 class="font-bold">{author}</h5>
-                <h6>@{handle}</h6>
+{
+    data ? (
+        <blockquote class="not-italic prose border-primary card shadow-xl bg-secondary pb-8 rounded">
+            <a href={author_url}>
+                <div class="flex gap-2 h-fit items-center">
+                    {image_url && (
+                        <Image
+                            class="rounded-full"
+                            src={image_url}
+                            alt={author ? `${author}'s avatar` : "Author avatar"}
+                            width={64}
+                            height={64}
+                        />
+                    )}
+                    <div>
+                        <h5 class="font-bold">{author}</h5>
+                        <h6>@{handle}</h6>
+                    </div>
+                </div>
+            </a>
+            <a href={link} class="no-underline" target="_blank" rel="noopener noreferrer">
+                {text}
+            </a>
+            {timestamp && (
+                <small class="mt-2">
+                    {dayjs(timestamp).format("h:mm A · MMM D, YYYY")}
+                    {source ? ` · ${source}` : ""}
+                </small>
+            )}
+            <div class="mt-2 not-italic flex gap-6">
+                <span>
+                    <span class="font-bold">{retweet_count}</span> Retweets
+                </span>
+                <span>
+                    <span class="font-bold">{quote_count}</span> Quote Tweets
+                </span>
+                <span>
+                    <span class="font-bold">{like_count}</span> Likes
+                </span>
             </div>
-        </div>
-    </a>
-    <a href={link} class="no-underline" target="_blank">{text}</a>
-    <small class="mt-2">{dayjs(timestamp).format("h:mm A · MMM D, YYYY")} · {source}</small>
-    <div class="mt-2 not-italic flex gap-6">
-        <text><span class="font-bold">{retweet_count}</span> Retweets</text>
-        <text><span class="font-bold">{quote_count}</span> Quote Tweets</text>
-        <text><span class="font-bold">{like_count}</span> Likes</text>
-    </div>
-</blockquote>
+        </blockquote>
+    ) : (
+        link && (
+            <blockquote class="not-italic prose border-primary card shadow-xl bg-secondary p-4 rounded">
+                <a href={link} class="no-underline" target="_blank" rel="noopener noreferrer">
+                    {link}
+                </a>
+            </blockquote>
+        )
+    )
+}

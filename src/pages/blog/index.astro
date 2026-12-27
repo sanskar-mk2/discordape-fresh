@@ -1,7 +1,16 @@
 ---
 import TweetCard from "../../components/TweetCard.astro";
 
-const posts = await Astro.glob("./*.mdx");
+interface Post {
+    frontmatter: {
+        title: string;
+        publish_date: string;
+    };
+}
+
+const posts = Object.values(
+    import.meta.glob<Post>("./*.mdx", { eager: true })
+);
 ---
 
 <TweetCard />
